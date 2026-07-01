@@ -153,6 +153,12 @@
   <h1>기타 코드 지판 시각화</h1>
   <div class="sub">코드를 고르면 운지가 그려집니다 · 프렛을 직접 클릭해 짚을 수도 있어요</div>
 
+  <!-- iOS 무음 스위치 우회용: HTML5 audio는 무음 스위치를 무시하므로, 이걸 먼저 재생해
+       탭의 오디오 세션을 "재생" 모드로 전환하면 Tone.js(Web Audio)도 무음 스위치를 무시하게 됨 -->
+  <audio id="silentUnlock" playsinline style="display:none"
+    src="data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=="
+  ></audio>
+
   <div class="picker">
     <div class="pick-row" id="rootRow"><span class="lbl">루트</span></div>
     <div class="pick-row" id="qualRow"><span class="lbl">코드 종류</span></div>
@@ -214,6 +220,17 @@
     return names[m % 12] + (Math.floor(m/12) - 1);
   }
 
+  // iOS는 Web Audio(Tone.js)엔 무음 스위치를 적용하지만 HTML5 <audio> 태그는 무시함.
+  // 무음 audio를 한 번 재생시켜 탭의 오디오 세션을 "재생" 모드로 바꾸면 Tone.js도 무음 스위치를 우회함.
+  let iosUnlocked = false;
+  function unlockIOSAudio(){
+    if(iosUnlocked) return;
+    const el = document.getElementById("silentUnlock");
+    if(!el) return;
+    el.play().catch(()=>{});
+    iosUnlocked = true;
+  }
+
   async function initAudio(){
     if(audioReady) return true;
     if(typeof Tone === "undefined"){
@@ -221,6 +238,7 @@
       if(h){ h.textContent = "⚠ Tone.js 로드 실패 — 인터넷 연결을 확인하세요 (오디오 라이브러리를 CDN에서 받아옵니다)"; h.style.color = "var(--dot)"; h.style.opacity = "1"; }
       return false;
     }
+    unlockIOSAudio(); // 무음 스위치 우회 (첫 제스처 시 1회)
     await Tone.start();
     // 살짝의 리버브 + 마스터 게인으로 따뜻하게
     const reverb = new Tone.Reverb({decay:1.4, wet:0.16}).toDestination();
