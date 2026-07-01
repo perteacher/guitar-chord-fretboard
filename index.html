@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>기타 코드 지판 시각화</title>
+<style>
+  :root{
+    --bg:#1a1410;
+    --panel:#241c16;
+    --wood:#3a2a1c;
+    --wood-edge:#241710;
+    --fret:#9b8b78;
+    --nut:#e8e2d8;
+    --string:#cdb89a;
+    --string-thick:#b89b76;
+    --dot:#e0533a;
+    --dot-edge:#a3331f;
+    --open:#5db07a;
+    --mute:#7a7570;
+    --text:#e8e0d4;
+    --muted:#9a8f80;
+    --accent:#e0a13a;
+    --marker:#5a4836;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:radial-gradient(ellipse at top,#241c16,#120d09);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:24px 16px 48px;
+  }
+  h1{
+    font-size:1.35rem;
+    font-weight:600;
+    letter-spacing:-0.01em;
+    margin:0 0 4px;
+  }
+  .sub{color:var(--muted);font-size:.82rem;margin-bottom:22px;}
+  .board-wrap{
+    width:100%;
+    max-width:880px;
+    background:var(--panel);
+    border:1px solid #3a2e23;
+    border-radius:16px;
+    padding:20px 16px 8px;
+    box-shadow:0 10px 40px rgba(0,0,0,.4);
+    overflow-x:auto;
+  }
+  svg{display:block;margin:0 auto;width:100%;height:auto;min-width:640px;touch-action:manipulation;}
+  .fret-cell{cursor:pointer;fill:transparent;}
+  .fret-cell:hover{fill:rgba(224,161,58,.10);}
+  .marker-cell{cursor:pointer;}
+  .controls{
+    display:flex;
+    gap:10px;
+    margin-top:22px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  button{
+    font-family:inherit;
+    font-size:.9rem;
+    color:var(--text);
+    background:var(--wood);
+    border:1px solid #4a3a2a;
+    border-radius:10px;
+    padding:10px 18px;
+    cursor:pointer;
+    touch-action:manipulation;
+    transition:background .12s,transform .05s;
+  }
+  button:hover{background:#46341f;}
+  button:active{transform:translateY(1px);}
+  button:disabled{opacity:.4;cursor:default;}
+  button.primary{background:var(--accent);color:#2a1d08;border-color:#c98a22;font-weight:600;}
+  button.primary:hover{background:#edb04f;}
+  .legend{
+    display:flex;gap:18px;margin-top:18px;color:var(--muted);
+    font-size:.8rem;flex-wrap:wrap;justify-content:center;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .swatch{width:13px;height:13px;border-radius:50%;display:inline-block;}
+  .audio-hint{color:var(--muted);font-size:.74rem;margin-top:10px;opacity:.8;}
+
+  /* 코드 선택 */
+  .picker{width:100%;max-width:880px;margin-bottom:18px;}
+  .pick-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:8px;}
+  .pick-row .lbl{width:100%;text-align:center;color:var(--muted);font-size:.72rem;margin-bottom:2px;letter-spacing:.04em;}
+  .chip{
+    font-family:inherit;font-size:.86rem;color:var(--text);
+    background:var(--wood);border:1px solid #4a3a2a;border-radius:8px;
+    padding:9px 14px;cursor:pointer;min-width:38px;min-height:38px;transition:background .1s,border-color .1s;
+  }
+  .chip:hover{background:#46341f;}
+  .chip.active{background:var(--accent);color:#2a1d08;border-color:#c98a22;font-weight:600;}
+  .chord-title{
+    text-align:center;margin:4px 0 16px;min-height:30px;
+  }
+  .chord-title .name{font-size:1.5rem;font-weight:700;color:var(--accent);letter-spacing:-0.01em;}
+  .chord-title .tones{color:var(--muted);font-size:.82rem;margin-left:10px;}
+  .forms{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px;min-height:0;}
+  .forms .fchip{
+    font-family:inherit;font-size:.82rem;color:var(--text);
+    background:var(--panel);border:1px solid #4a3a2a;border-radius:8px;
+    padding:7px 13px;cursor:pointer;transition:background .1s;
+  }
+  .forms .fchip:hover{background:#2e251c;}
+  .forms .fchip.active{border-color:var(--accent);color:var(--accent);}
+
+  /* 운지 → 코드 식별 (M3) */
+  .identify-panel{
+    width:100%;max-width:880px;margin:14px 0 4px;min-height:0;
+    text-align:center;
+  }
+  .id-tones{color:var(--muted);font-size:.82rem;margin-bottom:8px;}
+  .id-candidates{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+  .id-chip{
+    background:var(--panel);border:1px solid #4a3a2a;border-radius:8px;
+    padding:6px 12px;font-size:.92rem;font-weight:600;color:var(--accent);
+  }
+  .id-chip:first-child{border-color:var(--accent);background:#332711;}
+  .id-chip small{color:var(--muted);font-weight:400;font-size:.74rem;}
+  .id-fallback{color:var(--muted);font-size:.82rem;}
+
+  .chord-title .tones span{margin:0 5px;font-weight:600;}
+  .chord-title .tones small{font-weight:400;font-size:.7em;margin-left:2px;color:var(--muted);}
+  .id-tones span{margin:0 5px;font-weight:600;}
+  .id-tones small{font-weight:400;font-size:.7em;margin-left:2px;color:var(--muted);}
+
+  /* M4: 코드 사전 + 진행 슬롯 */
+  .progression{width:100%;max-width:880px;margin-top:18px;text-align:center;}
+  .prog-controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;}
+  .prog-slots{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:20px;}
+  .prog-slot{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--panel);border:1px solid #4a3a2a;border-radius:8px;
+    padding:6px 10px;font-size:.85rem;color:var(--text);
+  }
+  .prog-slot.playing{border-color:var(--accent);color:var(--accent);background:#332711;}
+  .prog-slot .rm{cursor:pointer;color:var(--muted);font-weight:700;}
+  .prog-slot .rm:hover{color:var(--dot);}
+  .prog-empty{color:var(--muted);font-size:.8rem;}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+</head>
+<body>
+  <h1>기타 코드 지판 시각화</h1>
+  <div class="sub">코드를 고르면 운지가 그려집니다 · 프렛을 직접 클릭해 짚을 수도 있어요</div>
+
+  <div class="picker">
+    <div class="pick-row" id="rootRow"><span class="lbl">루트</span></div>
+    <div class="pick-row" id="qualRow"><span class="lbl">코드 종류</span></div>
+    <div class="pick-row" id="dictRow"><span class="lbl">자주 쓰는 코드</span></div>
+  </div>
+
+  <div class="chord-title" id="chordTitle"></div>
+
+  <div class="board-wrap">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <div class="identify-panel" id="identifyPanel"></div>
+
+  <div class="controls">
+    <button id="strum" class="primary">▶ 스트럼</button>
+    <button id="undo">↶ 되돌리기</button>
+    <button id="clear">✕ 전체 지우기</button>
+  </div>
+  <div class="forms" id="formsBar"></div>
+
+  <div class="progression">
+    <div class="prog-controls">
+      <button id="progAdd" class="chip">＋ 현재 코드 담기</button>
+      <button id="progPlay" class="chip">▶ 진행 재생</button>
+      <button id="progClear" class="chip">진행 지우기</button>
+    </div>
+    <div class="prog-slots" id="progSlots"></div>
+  </div>
+
+  <div class="audio-hint">소리가 안 나면 화면을 한 번 클릭해 주세요 (브라우저 오디오 정책)</div>
+
+  <div class="legend">
+    <span><span class="swatch" style="background:var(--dot)"></span>운지</span>
+    <span><span class="swatch" style="background:var(--open)"></span>개방현 (O)</span>
+    <span><span class="swatch" style="background:var(--mute)"></span>뮤트 (X)</span>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ----- 설정 -----
+  const STRINGS = 6;          // 1번(고음 E) ~ 6번(저음 E)
+  const FRETS = 15;           // 프렛 개수 (+ 너트). 바레 폼이 최대 14~15프렛까지 감
+  const MARKERS = [3,5,7,9,15]; // 단일 마커
+  const DOUBLE = [12];        // 더블 마커 (옥타브)
+  const STRING_NAMES = ["E","B","G","D","A","E"]; // 1번~6번 개방현
+  // 개방현 MIDI 음높이 (strIdx 0=1번현 고음E4 ~ 5=6번현 저음E2)
+  const OPEN_MIDI = [64, 59, 55, 50, 45, 40];
+
+  // ----- 오디오 (Tone.js PluckSynth, 현별 1보이스) -----
+  let audioReady = false;
+  let voices = [];     // 현별 PluckSynth
+  let masterGain = null;
+
+  function midiToNote(m){
+    const names = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+    return names[m % 12] + (Math.floor(m/12) - 1);
+  }
+
+  async function initAudio(){
+    if(audioReady) return true;
+    if(typeof Tone === "undefined"){
+      const h = document.querySelector(".audio-hint");
+      if(h){ h.textContent = "⚠ Tone.js 로드 실패 — 인터넷 연결을 확인하세요 (오디오 라이브러리를 CDN에서 받아옵니다)"; h.style.color = "var(--dot)"; h.style.opacity = "1"; }
+      return false;
+    }
+    await Tone.start();
+    // 살짝의 리버브 + 마스터 게인으로 따뜻하게
+    const reverb = new Tone.Reverb({decay:1.4, wet:0.16}).toDestination();
+    await reverb.ready; // 임펄스 응답 생성 대기 (안 기다리면 초반 무음)
+    masterGain = new Tone.Gain(0.9).connect(reverb);
+    for(let i=0;i<STRINGS;i++){
+      const v = new Tone.PluckSynth({
+        attackNoise: 0.9,        // 어택 잡음(피킹 느낌)
+        dampening: 2600 + i*180, // 저음현일수록 덜 감쇠
+        resonance: 0.96,         // 배음 울림 길이
+        release: 1.2
+      });
+      v.volume.value = -4 - (i>=4 ? 2 : 0); // 저음현 약간 낮춤
+      v.connect(masterGain);
+      voices.push(v);
+    }
+    audioReady = true;
+    return true;
+  }
+
+  // 한 현 발음 (fret>=0). 0=개방, n=n프렛
+  function playString(strIdx, fret, time){
+    if(!audioReady || fret < 0 || fret == null) return;
+    const note = midiToNote(OPEN_MIDI[strIdx] + fret);
+    try { voices[strIdx].triggerAttack(note, time); } catch(e){}
+  }
+
+  // 현재 운지를 스트럼 (다운: 저음현→고음현, 시간차)
+  const LOOKAHEAD = 0.06; // 컨텍스트 기상 직후 첫 음 누락 방지용 여유
+
+  async function strum(){
+    if(!await initAudio()) return;
+    const now = Tone.now() + LOOKAHEAD;
+    const gap = 0.028; // 현 사이 시간차
+    let order = [5,4,3,2,1,0]; // 6번현→1번현
+    // 아무 현도 설정 안 됐으면 6개 개방현을 울려준다 (빈 상태에서도 소리)
+    const anySet = fingers.some(f => f != null && f >= 0);
+    let played = 0;
+    order.forEach((i)=>{
+      const f = anySet ? fingers[i] : 0;
+      if(f != null && f >= 0){
+        playString(i, f, now + played*gap);
+        played++;
+      }
+    });
+  }
+
+  // 좌표계
+  const padL = 70;   // 너트 왼쪽 여백 (O/X 마커 자리)
+  const padR = 30;
+  const padT = 36;
+  const padB = 30;
+  const fretW = 54;  // 프렛 간격
+  const stringGap = 30;
+  const W = padL + FRETS * fretW + padR;
+  const H = padT + (STRINGS - 1) * stringGap + padB;
+
+  // 상태: fingers[strIdx] = fret번호(1~12), 0=개방, -1=뮤트, null=없음
+  // strIdx 0 = 1번현(맨 위, 고음 E)
+  let fingers = new Array(STRINGS).fill(null);
+  let barre = null;   // {fret, lowStr, hiStr} 또는 null (lowStr>hiStr, strIdx 기준)
+  let history = [];
+
+  const svg = document.getElementById("board");
+  const NS = "http://www.w3.org/2000/svg";
+
+  function el(tag, attrs, parent){
+    const e = document.createElementNS(NS, tag);
+    for(const k in attrs) e.setAttribute(k, attrs[k]);
+    if(parent) parent.appendChild(e);
+    return e;
+  }
+
+  function stringY(i){ return padT + i * stringGap; }
+  function fretX(f){ return padL + f * fretW; }        // 프렛선 x (f=0 → 너트)
+  function cellCenterX(f){ return padL + (f - 0.5) * fretW; } // f번 프렛 운지 위치
+
+  function pushHistory(){
+    history.push({f: fingers.slice(), b: barre});
+    if(history.length > 100) history.shift();
+    updateButtons();
+  }
+
+  function render(){
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = "";
+
+    // 구성음 역할(루트·3도·5도·7도 등) 색상 표시용 기준 루트 결정
+    // 코드 선택 중이면 그 루트, 아니면 식별된 최상위 후보의 루트
+    const idData = identifyChord();
+    const rootRef = (curRoot!=null) ? curRoot : (idData.candidates.length ? idData.candidates[0].root : null);
+
+    // 지판 나무 배경
+    el("rect", {x:padL, y:padT-14, width:FRETS*fretW, height:(STRINGS-1)*stringGap+28,
+      rx:4, fill:"var(--wood)", stroke:"var(--wood-edge)", "stroke-width":2}, svg);
+
+    // 프렛선
+    for(let f=1; f<=FRETS; f++){
+      el("line", {x1:fretX(f), y1:padT-14, x2:fretX(f), y2:padT+(STRINGS-1)*stringGap+14,
+        stroke:"var(--fret)", "stroke-width":2}, svg);
+    }
+    // 너트 (굵게)
+    el("line", {x1:padL, y1:padT-14, x2:padL, y2:padT+(STRINGS-1)*stringGap+14,
+      stroke:"var(--nut)", "stroke-width":6, "stroke-linecap":"round"}, svg);
+
+    // 프렛 마커 (지판 점)
+    const midY = padT + (STRINGS-1)*stringGap/2;
+    MARKERS.forEach(f=>{
+      el("circle", {cx:cellCenterX(f), cy:midY, r:6, fill:"var(--marker)"}, svg);
+    });
+    DOUBLE.forEach(f=>{
+      el("circle", {cx:cellCenterX(f), cy:stringY(1)+stringGap*0.5, r:6, fill:"var(--marker)"}, svg);
+      el("circle", {cx:cellCenterX(f), cy:stringY(3)+stringGap*0.5, r:6, fill:"var(--marker)"}, svg);
+    });
+    // 프렛 번호
+    MARKERS.concat(DOUBLE).forEach(f=>{
+      el("text", {x:cellCenterX(f), y:H-8, "text-anchor":"middle",
+        fill:"var(--muted)", "font-size":12}, svg).textContent = f;
+    });
+
+    // 현
+    for(let i=0;i<STRINGS;i++){
+      const thickness = 1 + i*0.5; // 1번현 얇고 6번현 굵게
+      el("line", {x1:padL, y1:stringY(i), x2:fretX(FRETS), y2:stringY(i),
+        stroke: i>=3 ? "var(--string-thick)" : "var(--string)",
+        "stroke-width":thickness}, svg);
+    }
+
+    // 클릭용 프렛 셀 (투명) + 운지점
+    for(let i=0;i<STRINGS;i++){
+      for(let f=1;f<=FRETS;f++){
+        const cell = el("rect", {x:fretX(f-1), y:stringY(i)-stringGap/2,
+          width:fretW, height:stringGap, class:"fret-cell"}, svg);
+        cell.addEventListener("click", ()=>toggleFret(i,f));
+      }
+    }
+
+    // O/X 마커 (너트 왼쪽) — 클릭으로 개방↔뮤트↔없음
+    for(let i=0;i<STRINGS;i++){
+      const cx = padL - 34, cy = stringY(i);
+      const g = el("g", {class:"marker-cell"}, svg);
+      el("rect", {x:cx-14, y:cy-14, width:28, height:28, fill:"transparent"}, g);
+      const st = fingers[i];
+      if(st === 0){ // 개방 O
+        const openPc = ((OPEN_MIDI[i]%12)+12)%12;
+        const deg = rootRef!=null ? degreeInfo(openPc-rootRef) : null;
+        el("circle", {cx, cy, r:9, fill:"none", stroke: deg? deg.color : "var(--open)", "stroke-width":2.5}, g);
+        if(deg) el("text", {x:cx, y:cy+3, "text-anchor":"middle", fill:deg.color, "font-size":8, "font-weight":700}, g).textContent = deg.label;
+      } else if(st === -1){ // 뮤트 X
+        el("line", {x1:cx-7,y1:cy-7,x2:cx+7,y2:cy+7,stroke:"var(--mute)","stroke-width":2.5,"stroke-linecap":"round"}, g);
+        el("line", {x1:cx+7,y1:cy-7,x2:cx-7,y2:cy+7,stroke:"var(--mute)","stroke-width":2.5,"stroke-linecap":"round"}, g);
+      } else {
+        el("circle", {cx, cy, r:9, fill:"none", stroke:"#4a3e30", "stroke-width":1.5, "stroke-dasharray":"2 3"}, g);
+      }
+      g.addEventListener("click", ()=>toggleMarker(i));
+      // 현 이름
+      el("text", {x:padL-54, y:cy+4, "text-anchor":"middle", fill:"var(--muted)",
+        "font-size":12}, svg).textContent = STRING_NAMES[i];
+    }
+
+    // 바레 가로선 (운지점 아래에 깔기) — 현마다 음이 다르므로 중립색 인디케이터로만 표시
+    if(barre && barre.fret > 0){
+      const yTop = stringY(Math.min(barre.lowStr, barre.hiStr));
+      const yBot = stringY(Math.max(barre.lowStr, barre.hiStr));
+      el("rect", {x:cellCenterX(barre.fret)-9, y:yTop-9, width:18, height:(yBot-yTop)+18,
+        rx:9, fill:"var(--text)", opacity:0.16}, svg);
+    }
+
+    // 운지점 (프렛 누름) — 구성음 역할(루트·3도·5도·7도 등)에 따라 색상+라벨
+    for(let i=0;i<STRINGS;i++){
+      const f = fingers[i];
+      if(f && f>0){
+        const pc = ((OPEN_MIDI[i]+f)%12+12)%12;
+        const deg = rootRef!=null ? degreeInfo(pc-rootRef) : null;
+        el("circle", {cx:cellCenterX(f), cy:stringY(i), r:11,
+          fill: deg? deg.color : "var(--dot)", stroke: deg? "rgba(0,0,0,.35)" : "var(--dot-edge)", "stroke-width":2}, svg);
+        if(deg) el("text", {x:cellCenterX(f), y:stringY(i)+4, "text-anchor":"middle",
+          fill:"#20150a", "font-size":9, "font-weight":700}, svg).textContent = deg.label;
+      }
+    }
+
+    renderIdentify(idData, rootRef);
+  }
+
+  function toggleFret(strIdx, fret){
+    pushHistory();
+    const on = (fingers[strIdx] !== fret);
+    fingers[strIdx] = on ? fret : null;
+    barre = null;
+    clearChordSelection();
+    render();
+    if(on) initAudio().then(ok=>{ if(ok) playString(strIdx, fret, Tone.now()+LOOKAHEAD); });
+  }
+
+  function toggleMarker(strIdx){
+    pushHistory();
+    barre = null;
+    clearChordSelection();
+    const st = fingers[strIdx];
+    // null/프렛 → 개방(0) → 뮤트(-1) → null
+    if(st === 0) fingers[strIdx] = -1;
+    else if(st === -1) fingers[strIdx] = null;
+    else fingers[strIdx] = 0;
+    render();
+    if(fingers[strIdx] === 0) initAudio().then(()=>playString(strIdx, 0, Tone.now()));
+  }
+
+  function undo(){
+    if(!history.length) return;
+    const prev = history.pop();
+    fingers = prev.f; barre = prev.b;
+    clearChordSelection();
+    updateButtons();
+    render();
+  }
+
+  function clearAll(){
+    if(fingers.every(x=>x===null) && !barre) return;
+    pushHistory();
+    fingers = new Array(STRINGS).fill(null);
+    barre = null;
+    clearChordSelection();
+    render();
+  }
+
+  function updateButtons(){
+    document.getElementById("undo").disabled = history.length === 0;
+  }
+
+  // ===== 음악 이론 엔진 (M2) =====
+  const PC_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  function pcName(pc){ return PC_NAMES[((pc%12)+12)%12]; }
+
+  // 도수(루트 기준 반음 간격) → 라벨/색상 (M4: 구성음 역할 강조)
+  const DEGREE_COLOR = { root:"#e0533a", third:"#4fb3d9", fifth:"#5fc47a", seventh:"#b98ee0", ext:"#d9b23e" };
+  const DEGREE_TABLE = [
+    {label:"R",  color:DEGREE_COLOR.root},    {label:"♭9", color:DEGREE_COLOR.ext},
+    {label:"9",  color:DEGREE_COLOR.ext},     {label:"♭3", color:DEGREE_COLOR.third},
+    {label:"3",  color:DEGREE_COLOR.third},   {label:"11", color:DEGREE_COLOR.ext},
+    {label:"♭5", color:DEGREE_COLOR.fifth},   {label:"5",  color:DEGREE_COLOR.fifth},
+    {label:"♯5", color:DEGREE_COLOR.fifth},   {label:"13", color:DEGREE_COLOR.ext},
+    {label:"♭7", color:DEGREE_COLOR.seventh}, {label:"7",  color:DEGREE_COLOR.seventh}
+  ];
+  function degreeInfo(iv){ return DEGREE_TABLE[((iv%12)+12)%12]; }
+
+  // 코드 공식 (루트 기준 반음 간격)
+  const CHORD_FORMULA = {
+    maj:[0,4,7], m:[0,3,7], "7":[0,4,7,10], maj7:[0,4,7,11], m7:[0,3,7,10],
+    m7b5:[0,3,6,10], dim7:[0,3,6,9], aug:[0,4,8], sus2:[0,2,7], sus4:[0,5,7],
+    "6":[0,4,7,9], m6:[0,3,7,9], "9":[0,2,4,7,10], add9:[0,2,4,7]
+  };
+  const QUAL_SUFFIX = {
+    maj:"", m:"m", "7":"7", maj7:"maj7", m7:"m7", m7b5:"m7♭5", dim7:"dim7",
+    aug:"aug", sus2:"sus2", sus4:"sus4", "6":"6", m6:"m6", "9":"9", add9:"add9"
+  };
+
+  // ===== 운지 → 코드 식별 (M3, 역방향) =====
+  function extractPlayedTones(){
+    const played = [];
+    for(let i=0;i<STRINGS;i++){
+      const f = fingers[i];
+      if(f!=null && f>=0){
+        const midi = OPEN_MIDI[i] + f;
+        played.push({str:i, midi, pc:((midi%12)+12)%12});
+      }
+    }
+    return played;
+  }
+
+  function identifyChord(){
+    const played = extractPlayedTones();
+    if(played.length < 2) return {played, candidates:[]};
+    const toneSet = new Set(played.map(p=>p.pc));
+    const lowest = played.reduce((a,b)=>a.midi<b.midi?a:b);
+    const candidates = [];
+    toneSet.forEach(rootPc=>{
+      Object.keys(CHORD_FORMULA).forEach(q=>{
+        const formula = CHORD_FORMULA[q].map(iv=>(rootPc+iv)%12);
+        const formulaSet = new Set(formula);
+        const extra = [...toneSet].filter(t=>!formulaSet.has(t));
+        if(extra.length > 0) return; // 코드 밖 음이 섞이면 후보 아님
+        const missing = formula.filter(t=>!toneSet.has(t));
+        const fifth = (rootPc+7)%12;
+        if(!missing.every(t=>t===fifth)) return; // 완전5도 생략만 허용
+        candidates.push({
+          root:rootPc, quality:q,
+          exact: missing.length===0,
+          omittedFifth: missing.length>0,
+          isRootPos: lowest.pc===rootPc
+        });
+      });
+    });
+    candidates.sort((a,b)=>{
+      if(a.exact!==b.exact) return a.exact ? -1:1;
+      if(a.isRootPos!==b.isRootPos) return a.isRootPos ? -1:1;
+      return CHORD_FORMULA[a.quality].length - CHORD_FORMULA[b.quality].length;
+    });
+    return {played, candidates: candidates.slice(0,4)};
+  }
+
+  function renderIdentify(data, rootRef){
+    const panel = document.getElementById("identifyPanel");
+    if(!panel) return;
+    const {played, candidates} = data;
+    if(played.length === 0){ panel.innerHTML = ""; return; }
+    const toneNames = [...new Set(played.map(p=>p.pc))].sort((a,b)=>a-b).map(pc=>{
+      if(rootRef==null) return pcName(pc);
+      const deg = degreeInfo(pc-rootRef);
+      return `<span style="color:${deg.color}">${pcName(pc)}<small>${deg.label}</small></span>`;
+    }).join(" · ");
+    let html = `<div class="id-tones">구성음: ${toneNames}</div>`;
+    if(played.length < 2){
+      // 음 하나만으론 코드 식별 불가 — 구성음만 표시하고 종료
+    } else if(candidates.length === 0){
+      html += `<div class="id-fallback">식별되는 코드 없음 — 구성음만 표시</div>`;
+    } else {
+      html += '<div class="id-candidates">' + candidates.map(c=>{
+        const name = pcName(c.root) + (QUAL_SUFFIX[c.quality]||"");
+        const tags = [];
+        if(c.omittedFifth) tags.push("5도 생략");
+        if(!c.isRootPos) tags.push("전위");
+        return `<span class="id-chip">${name}${tags.length? ' <small>('+tags.join(", ")+')</small>':''}</span>`;
+      }).join("") + '</div>';
+    }
+    panel.innerHTML = html;
+  }
+
+  // 이동식 폼 (6번현→1번현 순서, null=뮤트, 숫자=베이스 프렛으로부터 오프셋)
+  const MOVABLE = {
+    maj:  {E:[0,2,2,1,0,0],    A:[null,0,2,2,2,0]},
+    m:    {E:[0,2,2,0,0,0],    A:[null,0,2,2,1,0]},
+    "7":  {E:[0,2,0,1,0,0],    A:[null,0,2,0,2,0]},
+    maj7: {E:[0,2,1,1,0,0],    A:[null,0,2,1,2,0]},
+    m7:   {E:[0,2,0,0,0,0],    A:[null,0,2,0,1,0]},
+    m7b5: {E:[0,1,0,0,3,null], A:[null,0,1,0,1,null]},
+    dim7: {A:[null,0,1,2,1,2]},
+    aug:  {E:[0,3,2,1,1,0],    A:[null,0,3,2,2,1]},
+    sus2: {A:[null,0,2,2,0,0]},
+    sus4: {E:[0,2,2,2,0,0],    A:[null,0,2,2,3,0]},
+    "6":  {E:[0,2,2,1,2,0],    A:[null,0,2,2,2,2]},
+    m6:   {E:[0,2,2,0,2,0],    A:[null,0,2,2,1,2]},
+    "9":  {E:[0,2,0,1,0,2]},
+    add9: {A:[null,0,2,4,2,0]}
+  };
+
+  // 오픈 폼 라이브러리 (6번현→1번현, null=뮤트). 검증 통과한 것만 표시됨.
+  const OPEN_LIB = {
+    maj:[ {pc:0,f:[null,3,2,0,1,0]},{pc:9,f:[null,0,2,2,2,0]},{pc:7,f:[3,2,0,0,0,3]},
+          {pc:4,f:[0,2,2,1,0,0]},{pc:2,f:[null,null,0,2,3,2]} ],
+    m:[ {pc:9,f:[null,0,2,2,1,0]},{pc:4,f:[0,2,2,0,0,0]},{pc:2,f:[null,null,0,2,3,1]} ],
+    "7":[ {pc:9,f:[null,0,2,0,2,0]},{pc:4,f:[0,2,0,1,0,0]},{pc:2,f:[null,null,0,2,1,2]},
+          {pc:7,f:[3,2,0,0,0,1]},{pc:0,f:[null,3,2,3,1,0]},{pc:11,f:[null,2,1,2,0,2]} ],
+    maj7:[ {pc:0,f:[null,3,2,0,0,0]},{pc:9,f:[null,0,2,1,2,0]},{pc:7,f:[3,2,0,0,0,2]},
+           {pc:4,f:[0,2,1,1,0,0]},{pc:2,f:[null,null,0,2,2,2]},{pc:5,f:[null,null,3,2,1,0]} ],
+    m7:[ {pc:9,f:[null,0,2,0,1,0]},{pc:4,f:[0,2,0,0,0,0]},{pc:2,f:[null,null,0,2,1,1]} ],
+    sus2:[ {pc:9,f:[null,0,2,2,0,0]},{pc:2,f:[null,null,0,2,3,0]} ],
+    sus4:[ {pc:9,f:[null,0,2,2,3,0]},{pc:2,f:[null,null,0,2,3,3]},{pc:4,f:[0,2,2,2,0,0]} ],
+    "6":[ {pc:0,f:[null,3,2,2,1,0]},{pc:9,f:[null,0,2,2,2,2]},{pc:4,f:[0,2,2,1,2,0]} ],
+    m6:[ {pc:9,f:[null,0,2,2,1,2]},{pc:4,f:[0,2,2,0,2,0]} ],
+    "9":[ {pc:4,f:[0,2,0,1,0,2]} ],
+    add9:[ {pc:0,f:[null,3,2,0,3,0]} ]
+  };
+
+  // 6→1 배열을 strIdx(1번현→6번현) 순서로 변환
+  function conv61(a){ const r=new Array(6); for(let i=0;i<6;i++) r[5-i]=a[i]; return r; }
+
+  // 운지 → 코드음 검증: 구성음이 공식과 일치하고 최저음=루트인지
+  function validateForm(fretsStrIdx, rootPc, quality){
+    const tones = CHORD_FORMULA[quality].map(iv=>(rootPc+iv)%12);
+    const toneSet = new Set(tones);
+    const played = [];
+    for(let i=0;i<6;i++){ const f=fretsStrIdx[i]; if(f!=null && f>=0) played.push({pc:(OPEN_MIDI[i]+f)%12, midi:OPEN_MIDI[i]+f}); }
+    if(played.length < 3) return false;
+    const playedSet = new Set(played.map(p=>p.pc));
+    for(const pc of playedSet) if(!toneSet.has(pc)) return false; // 잘못된 음 금지
+    const fifth = (rootPc+7)%12;
+    for(const t of tones){ if(t===fifth) continue; if(!playedSet.has(t)) return false; } // 완전5도만 생략 허용
+    if(!playedSet.has(rootPc)) return false;
+    const lowest = played.reduce((a,b)=>a.midi<b.midi?a:b);
+    return lowest.pc === rootPc; // 루트 포지션
+  }
+
+  // 이동식 폼 → 운지 객체 (base = 루트현 위 루트 음 프렛)
+  function makeMovable(off61, base, name){
+    const frets = new Array(6);
+    for(let s6=0;s6<6;s6++){ const o=off61[s6]; frets[5-s6] = (o==null)? null : base+o; }
+    const atBase=[]; for(let s=0;s<6;s++) if(frets[s]===base) atBase.push(s);
+    const barreObj = (base>0 && atBase.length>=2)
+      ? {fret:base, lowStr:Math.max(...atBase), hiStr:Math.min(...atBase)} : null;
+    const label = base===0 ? "오픈 ("+name+"폼)" : name+"폼 바레 "+base+"프렛";
+    return {frets, barre:barreObj, label};
+  }
+
+  function minFret(form){
+    let m=99; form.frets.forEach(f=>{ if(f!=null && f>=0 && f<m) m=f; }); return m;
+  }
+
+  // 루트+퀄리티 → 검증된 운지 폼 목록
+  function generateForms(rootPc, quality){
+    const cand = [];
+    (OPEN_LIB[quality]||[]).forEach(e=>{
+      if(e.pc===rootPc) cand.push({frets:conv61(e.f), barre:null, label:"오픈"});
+    });
+    const mv = MOVABLE[quality];
+    if(mv){
+      if(mv.E) cand.push(makeMovable(mv.E, ((rootPc-4)%12+12)%12, "E"));
+      if(mv.A) cand.push(makeMovable(mv.A, ((rootPc-9)%12+12)%12, "A"));
+    }
+    const seen=new Set(), out=[];
+    cand.forEach(fm=>{
+      if(!fm || !validateForm(fm.frets, rootPc, quality)) return;
+      const key=fm.frets.map(x=>x==null?'x':x).join(',');
+      if(seen.has(key)) return; seen.add(key);
+      out.push(fm);
+    });
+    out.sort((a,b)=>minFret(a)-minFret(b));
+    return out;
+  }
+
+  // ===== 코드 선택 UI =====
+  const ROOTS = [0,1,2,3,4,5,6,7,8,9,10,11];
+  const QUALS = [
+    {q:"maj",n:"Major"},{q:"m",n:"minor"},{q:"7",n:"7"},{q:"maj7",n:"maj7"},
+    {q:"m7",n:"m7"},{q:"m7b5",n:"m7♭5"},{q:"dim7",n:"dim7"},{q:"aug",n:"aug"},
+    {q:"sus2",n:"sus2"},{q:"sus4",n:"sus4"},{q:"6",n:"6"},{q:"m6",n:"m6"},
+    {q:"9",n:"9"},{q:"add9",n:"add9"}
+  ];
+  let curRoot=null, curQual="maj", curForms=[], curFormIdx=0;
+
+  function markActive(row, btn){
+    row.querySelectorAll(".chip").forEach(c=>c.classList.remove("active"));
+    if(btn) btn.classList.add("active");
+  }
+
+  function buildPickers(){
+    const rr=document.getElementById("rootRow");
+    ROOTS.forEach(pc=>{
+      const b=document.createElement("button"); b.className="chip"; b.textContent=pcName(pc);
+      b.addEventListener("click",()=>{ curRoot=pc; markActive(rr,b); refreshChord(); });
+      rr.appendChild(b);
+    });
+    const qr=document.getElementById("qualRow");
+    QUALS.forEach(q=>{
+      const b=document.createElement("button"); b.className="chip"; b.textContent=q.n;
+      b.dataset.q=q.q;
+      b.addEventListener("click",()=>{ curQual=q.q; markActive(qr,b); refreshChord(); });
+      qr.appendChild(b);
+    });
+    // 기본 퀄리티 Major 활성
+    const def=qr.querySelector('[data-q="maj"]'); if(def) def.classList.add("active");
+  }
+
+  // ===== 코드 사전 (M4: 자주 쓰는 코드 바로 호출) =====
+  const COMMON_CHORDS = [
+    {root:0,q:"maj",label:"C"}, {root:7,q:"maj",label:"G"}, {root:2,q:"maj",label:"D"},
+    {root:9,q:"maj",label:"A"}, {root:4,q:"maj",label:"E"}, {root:5,q:"maj",label:"F"},
+    {root:9,q:"m",label:"Am"}, {root:4,q:"m",label:"Em"}, {root:2,q:"m",label:"Dm"},
+    {root:0,q:"7",label:"C7"}, {root:7,q:"7",label:"G7"}, {root:2,q:"7",label:"D7"},
+    {root:9,q:"7",label:"A7"}, {root:4,q:"7",label:"E7"}, {root:11,q:"m",label:"Bm"},
+    {root:0,q:"add9",label:"Cadd9"}
+  ];
+
+  function selectChordDirect(rootPc, quality){
+    curRoot = rootPc; curQual = quality;
+    const rr=document.getElementById("rootRow");
+    markActive(rr, [...rr.querySelectorAll(".chip")].find(b=>b.textContent===pcName(rootPc)));
+    const qr=document.getElementById("qualRow");
+    markActive(qr, qr.querySelector(`[data-q="${quality}"]`));
+    refreshChord();
+  }
+
+  function buildDictionary(){
+    const dr=document.getElementById("dictRow");
+    COMMON_CHORDS.forEach(c=>{
+      const b=document.createElement("button"); b.className="chip"; b.textContent=c.label;
+      b.addEventListener("click", ()=>selectChordDirect(c.root, c.q));
+      dr.appendChild(b);
+    });
+  }
+
+  // ===== 코드 진행 슬롯 (M4: 담아서 순서대로 듣기) =====
+  let progression = [];
+  let isPlayingProgression = false;
+
+  function addToProgression(){
+    if(fingers.every(f=>f==null)) return; // 아무 운지도 없으면 무시
+    const idData = identifyChord();
+    let label;
+    if(curRoot!=null) label = pcName(curRoot) + (QUAL_SUFFIX[curQual]||"");
+    else if(idData.candidates.length) label = pcName(idData.candidates[0].root) + (QUAL_SUFFIX[idData.candidates[0].quality]||"");
+    else label = "커스텀";
+    progression.push({frets:fingers.slice(), barre, label});
+    renderProgression();
+  }
+
+  function renderProgression(){
+    const box = document.getElementById("progSlots");
+    if(!progression.length){ box.innerHTML = '<span class="prog-empty">담긴 코드가 없습니다</span>'; return; }
+    box.innerHTML = progression.map((s,idx)=>
+      `<span class="prog-slot" data-idx="${idx}">${idx+1}. ${s.label}<span class="rm" data-rm="${idx}">✕</span></span>`
+    ).join("");
+    box.querySelectorAll("[data-rm]").forEach(x=>{
+      x.addEventListener("click", (e)=>{
+        e.stopPropagation();
+        progression.splice(+x.dataset.rm, 1);
+        renderProgression();
+      });
+    });
+  }
+
+  function highlightProgSlot(activeIdx){
+    document.querySelectorAll(".prog-slot").forEach((el_,i)=> el_.classList.toggle("playing", i===activeIdx));
+  }
+
+  async function playProgression(){
+    if(!progression.length || isPlayingProgression) return;
+    isPlayingProgression = true;
+    document.getElementById("progPlay").disabled = true;
+    try{
+      for(let idx=0; idx<progression.length; idx++){
+        const slot = progression[idx];
+        fingers = slot.frets.slice();
+        barre = slot.barre;
+        clearChordSelection();
+        render();
+        highlightProgSlot(idx);
+        await strum();
+        await new Promise(r=>setTimeout(r, 900));
+      }
+    } finally {
+      isPlayingProgression = false;
+      document.getElementById("progPlay").disabled = false;
+      highlightProgSlot(-1);
+    }
+  }
+
+  function refreshChord(){
+    if(curRoot==null || curQual==null) return;
+    curForms = generateForms(curRoot, curQual);
+    curFormIdx = 0;
+    updateChordTitle();
+    renderFormsBar();
+    if(curForms.length) applyForm(curForms[0]);
+  }
+
+  function updateChordTitle(){
+    const t=document.getElementById("chordTitle");
+    if(curRoot==null){ t.innerHTML=""; return; }
+    const name = pcName(curRoot) + (QUAL_SUFFIX[curQual]||"");
+    const tones = (CHORD_FORMULA[curQual]||[]).map(iv=>{
+      const deg = degreeInfo(iv);
+      return `<span style="color:${deg.color}">${pcName(curRoot+iv)}<small>${deg.label}</small></span>`;
+    }).join("");
+    t.innerHTML = `<span class="name">${name}</span><span class="tones">${tones}</span>`;
+  }
+
+  function renderFormsBar(){
+    const bar=document.getElementById("formsBar");
+    bar.innerHTML="";
+    if(!curForms.length){
+      bar.innerHTML='<span style="color:var(--muted);font-size:.82rem">표시할 운지 폼이 없습니다</span>';
+      return;
+    }
+    curForms.forEach((fm,idx)=>{
+      const b=document.createElement("button"); b.className="fchip"+(idx===curFormIdx?" active":"");
+      b.textContent=fm.label;
+      b.addEventListener("click",()=>{ curFormIdx=idx; renderFormsBar(); applyForm(fm); });
+      bar.appendChild(b);
+    });
+  }
+
+  function applyForm(form){
+    pushHistory();
+    fingers = form.frets.map(x=> x==null ? -1 : x); // null=뮤트(-1)
+    barre = form.barre;
+    render();
+    strum();
+  }
+
+  function clearChordSelection(){
+    curForms=[]; curRoot=null;
+    const rr=document.getElementById("rootRow"); if(rr) rr.querySelectorAll(".chip").forEach(c=>c.classList.remove("active"));
+    const t=document.getElementById("chordTitle"); if(t) t.innerHTML="";
+    const bar=document.getElementById("formsBar"); if(bar) bar.innerHTML="";
+  }
+
+  document.getElementById("strum").addEventListener("click", strum);
+  document.getElementById("undo").addEventListener("click", undo);
+  document.getElementById("clear").addEventListener("click", clearAll);
+  document.getElementById("progAdd").addEventListener("click", addToProgression);
+  document.getElementById("progPlay").addEventListener("click", playProgression);
+  document.getElementById("progClear").addEventListener("click", ()=>{ progression=[]; renderProgression(); });
+
+  buildPickers();
+  buildDictionary();
+  renderProgression();
+  render();
+  updateButtons();
+})();
+</script>
+</body>
+</html>
